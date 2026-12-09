@@ -1,33 +1,3 @@
-mbtvinfo2015-hue
-mbtv
-Repository navigation
-Code
-Issues
-Pull requests
-Actions
-Projects
-Wiki
-Security and quality
-Insights
-Settings
-Files
-Go to file
-t
-T
-index.html
-mbtv
-/index.html
-mbtvinfo2015-hue
-mbtvinfo2015-hue
-Rename four_player_monitor_hidden_countdowns.html to index.html
-2a1bacf
- · 
-now
-
-Code
-
-Blame
-529 lines (443 loc) · 15.3 KB
 
 <!DOCTYPE html>
 <html lang="bn">
@@ -209,10 +179,10 @@ body{padding:6px;background:#0b1020;color:#fff;font-family:Arial,sans-serif}
 
 <script>
 const streams=[
- {name:"MOVIE BANGLA TV",url:"https://alvetv.com/moviebanglatv/8080/index.m3u8"},
- {name:"PROBASHI TV",url:"https://alvetv.com/ptv/8080/index.m3u8"},
- {name:"BTV",url:"https://alvetv.com/mbtv/8080/index.m3u8"},
- {name:"ZEE BANGLA CINEMA",url:"https://alvetv.com/mbtv/8081/index.m3u8"}
+ {name:"MOVIE BANGLA TV",url:"http://alvetv.com/moviebanglatv/8080/index.m3u8"},
+ {name:"PROBASHI TV",url:"http://alvetv.com/ptv/8080/index.m3u8"},
+ {name:"BTV",url:"http://alvetv.com/mbtv/8080/index.m3u8"},
+ {name:"ZEE BANGLA CINEMA",url:"http://alvetv.com/mbtv/8081/index.m3u8"}
 ];
 
 const REFRESH_INTERVAL=30;
@@ -434,12 +404,7 @@ function playChannel(i){
   hls.on(Hls.Events.MANIFEST_PARSED,attemptPlay);
   hls.on(Hls.Events.LEVEL_LOADED,()=>log(i,"Playlist updated","success"));
   hls.on(Hls.Events.ERROR,(event,data)=>{
-   const httpCode=data.response && data.response.code ? " | HTTP "+data.response.code : "";
-   const reqUrl=data.url ? " | "+data.url : "";
-   log(i,"HLS "+(data.details||data.type)+(data.fatal?" (fatal)":"")+httpCode+reqUrl,data.fatal?"error":"");
-   if(data.fatal && data.details==="manifestLoadError"){
-    log(i,"Manifest আনতে ব্যর্থ: HTTPS endpoint/CORS/URL/server response যাচাই করুন","error");
-   }
+   log(i,"HLS "+(data.details||data.type)+(data.fatal?" (fatal)":""),data.fatal?"error":"");
    if(data.fatal){
     if(data.type===Hls.ErrorTypes.NETWORK_ERROR){try{hls.startLoad();}catch(e){}}
     else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){try{hls.recoverMediaError();}catch(e){}}
@@ -528,6 +493,9 @@ function startMonitoring(){
 
   document.getElementById("countdown").textContent=countdown;
 
+  streams.forEach((s,i)=>{
+   document.getElementById("timer"+i).textContent=countdown;
+  });
  },1000);
 }
 
@@ -559,4 +527,3 @@ streams.forEach((stream,i)=>{
 </script>
 </body>
 </html>
-While the code is focused, press Alt+F1 for a menu of operations.
