@@ -1,0 +1,562 @@
+mbtvinfo2015-hue
+mbtv
+Repository navigation
+Code
+Issues
+Pull requests
+Actions
+Projects
+Wiki
+Security and quality
+Insights
+Settings
+Files
+Go to file
+t
+T
+index.html
+mbtv
+/index.html
+mbtvinfo2015-hue
+mbtvinfo2015-hue
+Rename four_player_monitor_hidden_countdowns.html to index.html
+2a1bacf
+ · 
+now
+
+Code
+
+Blame
+529 lines (443 loc) · 15.3 KB
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Movie Bangla TV - Four Channel Monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{padding:6px;background:#0b1020;color:#fff;font-family:Arial,sans-serif}
+
+.dashboard{
+ width:100%;height:calc(100vh - 12px);
+ display:grid;grid-template-columns:minmax(0,1fr) 245px;
+ gap:7px;overflow:hidden
+}
+.left-column{
+ min-width:0;min-height:0;
+ display:grid;grid-template-rows:minmax(0,1fr) 185px;
+ gap:7px
+}
+.players-grid{
+ min-width:0;min-height:0;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-template-rows:repeat(2,minmax(0,1fr));gap:7px
+}
+.player-card{
+ min-width:0;min-height:0;padding:7px;
+ background:#151d31;border:1px solid #293550;
+ border-radius:7px;display:flex;flex-direction:column;
+ overflow:hidden
+}
+.player-head{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:5px;margin-bottom:5px;min-height:25px
+}
+.player-head h3{font-size:13px;margin:0;white-space:nowrap}
+.status{
+ font-size:10px;font-weight:bold;padding:4px 7px;
+ border-radius:4px;background:#475569;white-space:nowrap
+}
+.online{background:#087f5b}
+.offline{background:#b42318}
+.unknown{background:#475569}
+
+.player-card video{
+ width:100%;flex:1;min-height:0;
+ background:#000;object-fit:contain;border-radius:4px
+}
+.player-controls{display:flex;align-items:center;gap:5px;margin-top:5px}
+.player-controls button{
+ background:#263550;color:#fff;border:0;border-radius:4px;
+ padding:5px 10px;font-size:10px;cursor:pointer
+}
+.player-controls small{font-size:10px;color:#aab5c7;margin-left:auto}
+
+.logs-grid{
+ min-width:0;min-height:0;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:6px
+}
+.log-panel{
+ min-width:0;min-height:0;padding:7px;
+ background:#151d31;border:1px solid #293550;
+ border-radius:7px;overflow:hidden;display:flex;flex-direction:column
+}
+.log-title{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:3px;font-size:11px;font-weight:bold;
+ margin-bottom:5px;padding-bottom:5px;
+ border-bottom:1px solid #293550
+}
+.log-title span{color:#9ca3af;font-size:9px}
+.channel-log{min-height:0;flex:1;overflow-y:auto;font-size:10px;line-height:1.4}
+.log-entry{
+ padding:4px 2px;border-bottom:1px solid #293550;
+ color:#cbd5e1;overflow-wrap:anywhere
+}
+.log-entry.error{color:#fca5a5}
+.log-entry.success{color:#6ee7b7}
+
+.right-column{
+ min-width:0;min-height:0;padding:9px;
+ background:#151d31;border:1px solid #293550;
+ border-radius:7px;overflow-y:auto
+}
+.right-column h2{font-size:14px;margin:0 0 9px}
+.right-column label{
+ display:block;font-size:10px;color:#cbd5e1;margin:9px 0 4px
+}
+.right-column input{
+ width:100%;padding:7px;background:#0b1020;color:#fff;
+ border:1px solid #35435e;border-radius:4px;font-size:10px
+}
+.action-btn{
+ width:100%;padding:9px;margin-top:7px;border:0;
+ border-radius:5px;background:#059669;color:white;
+ font-size:11px;font-weight:bold;cursor:pointer
+}
+.stop-btn{background:#dc2626}
+.countdown{display:none;
+ margin-top:9px;padding:8px;background:#0b1020;
+ border-radius:5px;text-align:center;font-size:11px
+}
+.side-info{
+ margin-top:10px;padding:8px;background:#0b1020;
+ border-radius:5px;font-size:10px;line-height:1.6;color:#cbd5e1
+}
+.side-info b{color:#fff}
+.note{font-size:9px;color:#9ca3af;line-height:1.5;margin-top:9px}
+
+@media(max-width:950px){
+ html,body{height:auto;overflow:auto}
+ .dashboard{height:auto;grid-template-columns:1fr;overflow:visible}
+ .left-column{grid-template-rows:auto auto}
+ .players-grid{grid-template-rows:repeat(2,220px)}
+ .logs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .log-panel{height:150px}
+ .right-column{overflow:visible}
+}
+@media(max-width:550px){
+ .players-grid{grid-template-columns:1fr;grid-template-rows:repeat(4,220px)}
+ .logs-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+<div class="dashboard">
+
+ <main class="left-column">
+  <div class="players-grid" id="playersGrid"></div>
+  <div class="logs-grid" id="logsGrid"></div>
+ </main>
+
+ <aside class="right-column">
+  <h2>WhatsApp Monitor</h2>
+
+  <label>Cloudflare Worker URL</label>
+  <input id="workerUrl" type="text"
+   value="https://movie-bangla-monitorraspy-smoke-d3a6.mbtv-info2015.workers.dev">
+
+  <label>MONITOR KEY</label>
+  <input id="monitorKey" type="password" placeholder="Monitor Key দিন">
+
+  <button class="action-btn" id="startBtn" onclick="startMonitoring()">
+   START MONITORING
+  </button>
+
+  <button class="action-btn stop-btn" onclick="stopMonitoring()">
+   STOP MONITORING
+  </button>
+
+  <div class="countdown">
+   Next Check: <b id="countdown">5</b> sec
+  </div>
+
+  <div class="side-info">
+   <b>মনিটরিং নিয়ম</b><br>
+   চারটি চ্যানেল আলাদাভাবে পর্যবেক্ষণ হবে।<br>
+   OFFLINE হলে সঙ্গে সঙ্গে WhatsApp মেসেজ যাবে।<br>
+   OFFLINE থাকলে প্রতি ৩ মিনিটে মেসেজ যাবে।<br>
+   ONLINE হলে রিমাইন্ডার বন্ধ হবে।<br>
+   Recovery মেসেজ পাঠানো হবে।
+  </div>
+
+  <div class="note">
+   HLS.js নিজে থেকে লাইভ প্লেলিস্ট আপডেট করে।
+   ৫ সেকেন্ডের কাউন্টডাউনটি মনিটরিং চেক কাউন্টডাউন;
+   এটি ভিডিও রিলোড করে না।
+   <br><br>
+   ব্রাউজার খোলা ও ইন্টারনেট সংযুক্ত থাকতে হবে।
+  </div>
+ </aside>
+</div>
+
+<script>
+const streams=[
+ {name:"MOVIE BANGLA TV",url:"https://alvetv.com/moviebanglatv/8080/index.m3u8"},
+ {name:"PROBASHI TV",url:"https://alvetv.com/ptv/8080/index.m3u8"},
+ {name:"BTV",url:"https://alvetv.com/mbtv/8080/index.m3u8"},
+ {name:"ZEE BANGLA CINEMA",url:"https://alvetv.com/mbtv/8081/index.m3u8"}
+];
+
+const REFRESH_INTERVAL=30;
+const CHECK_INTERVAL=5000; // প্রতি ৫ সেকেন্ডে স্ট্রিম চেক
+const OFFLINE_TIMEOUT=30000;
+const OFFLINE_REMINDER_INTERVAL=180000;
+
+const channels=[];
+let monitoring=false;
+let countdown=CHECK_INTERVAL/1000;
+let countdownTimer=null;
+let checkTimer=null;
+
+function createInterface(){
+ const players=document.getElementById("playersGrid");
+ const logs=document.getElementById("logsGrid");
+
+ streams.forEach((stream,i)=>{
+  players.insertAdjacentHTML("beforeend",`
+   <div class="player-card">
+    <div class="player-head">
+     <h3>${stream.name}</h3>
+     <span class="status unknown" id="status${i}">UNKNOWN</span>
+    </div>
+    <video id="video${i}" controls playsinline autoplay muted></video>
+    <div class="player-controls">
+     <button onclick="playChannel(${i})">PLAY</button>
+     <button onclick="fullscreen(${i})">FULL</button>
+     <button onclick="muteChannel(${i})">MUTE</button>
+    </div>
+   </div>
+ `);
+
+  logs.insertAdjacentHTML("beforeend",`
+   <div class="log-panel">
+    <div class="log-title">${stream.name}<span>LOG</span></div>
+    <div class="channel-log" id="log${i}"></div>
+   </div>
+ `);
+
+  channels.push({
+   hls:null,
+   state:"UNKNOWN",
+   lastProgress:Date.now(),
+   lastTime:-1,
+   offlineReminderTimer:null
+  });
+ });
+}
+
+function log(i,message,type=""){
+ const box=document.getElementById("log"+i);
+ const item=document.createElement("div");
+ item.className="log-entry "+type;
+ item.textContent=new Date().toLocaleTimeString()+" — "+message;
+ box.prepend(item);
+}
+
+// আলাদা আলাদা চ্যানেলের WhatsApp অ্যালার্ট
+function updateStatus(i,state){
+ const channel=channels[i];
+
+ if(channel.state===state)return;
+
+ const previous=channel.state;
+ channel.state=state;
+
+ const badge=document.getElementById("status"+i);
+ badge.textContent=state;
+ badge.className="status "+
+  (state==="ONLINE"?"online":state==="OFFLINE"?"offline":"unknown");
+
+ log(i,"Channel status: "+state,state==="ONLINE"?"success":"error");
+
+ if(state==="OFFLINE"){
+  // প্রথম OFFLINE মেসেজ
+  sendWhatsApp(i,streams[i].name,"OFFLINE",false);
+
+  // এরপর প্রতি ৩ মিনিটের রিমাইন্ডার
+  startOfflineReminder(i);
+ }
+
+ if(previous==="OFFLINE" && state==="ONLINE"){
+  stopOfflineReminder(i);
+  sendWhatsApp(i,streams[i].name,"ONLINE",false);
+ }
+}
+
+// ৩ মিনিট পরপর পুনরায় মেসেজ পাঠানো
+function startOfflineReminder(i){
+ const channel=channels[i];
+
+ stopOfflineReminder(i);
+
+ if(!monitoring || channel.state!=="OFFLINE")return;
+
+ log(i,"৩ মিনিটের OFFLINE রিমাইন্ডার চালু হয়েছে");
+
+ channel.offlineReminderTimer=setTimeout(async()=>{
+  channel.offlineReminderTimer=null;
+
+  if(!monitoring || channel.state!=="OFFLINE")return;
+
+  log(i,"৩ মিনিট পূর্ণ: OFFLINE রিমাইন্ডার পাঠানো হচ্ছে","error");
+
+  await sendWhatsApp(i,streams[i].name,"OFFLINE",true);
+
+  // পাঠানোর চেষ্টা শেষ হলে পরবর্তী ৩ মিনিটের টাইমার
+  if(monitoring && channel.state==="OFFLINE"){
+   startOfflineReminder(i);
+  }
+ },OFFLINE_REMINDER_INTERVAL);
+}
+
+// টাইমার সম্পূর্ণ বন্ধ
+function stopOfflineReminder(i){
+ const channel=channels[i];
+
+ if(channel.offlineReminderTimer){
+  clearTimeout(channel.offlineReminderTimer);
+  channel.offlineReminderTimer=null;
+ }
+}
+
+// WhatsApp API
+async function sendWhatsApp(i,channel,status,isReminder=false){
+ const endpoint=document.getElementById("workerUrl").value.trim();
+ const key=document.getElementById("monitorKey").value.trim();
+
+ if(!endpoint || !key){
+  log(i,"WhatsApp পাঠানো যায়নি: Worker URL বা Monitor Key নেই","error");
+  return false;
+ }
+
+ // প্রতিটি মেসেজের জন্য আলাদা ID
+ const eventId=channel.replace(/\s/g,"_")+"_"+status+"_"+
+ Date.now()+"_"+Math.random().toString(36).slice(2);
+
+ try{
+  const response=await fetch(endpoint,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "X-Monitor-Key":key
+   },
+   body:JSON.stringify({
+    channel:channel,
+    status:status,
+    reminder:isReminder,
+    eventId:eventId,
+    timestamp:new Date().toISOString()
+   })
+  });
+
+  const result=await response.json().catch(()=>({}));
+
+  if(!response.ok){
+   throw new Error("HTTP "+response.status+" — "+
+    (result.message||result.error?.message||"Worker/API error"));
+  }
+
+  log(i,
+   isReminder?"৩ মিনিটের WhatsApp রিমাইন্ডার সফল":"WhatsApp API request successful",
+   "success"
+  );
+
+  return true;
+
+ }catch(error){
+  log(i,"WhatsApp request failed: "+error.message,"error");
+  return false;
+ }
+}
+
+function playChannel(i){
+ const channel=channels[i];
+ const video=document.getElementById("video"+i);
+
+ if(channel.retryTimer){clearTimeout(channel.retryTimer);channel.retryTimer=null;}
+ if(channel.hls){channel.hls.destroy();channel.hls=null;}
+
+ video.pause();
+ video.muted=true;
+ video.autoplay=true;
+ video.playsInline=true;
+ video.setAttribute("muted","");
+ video.setAttribute("autoplay","");
+ video.removeAttribute("src");
+ video.load();
+
+ channel.lastProgress=Date.now();
+ channel.lastTime=-1;
+
+ function retry(msg){
+  log(i,msg+"; ১০ সেকেন্ড পরে আবার চেষ্টা হবে","error");
+  if(channel.retryTimer)clearTimeout(channel.retryTimer);
+  channel.retryTimer=setTimeout(()=>{
+   channel.retryTimer=null;
+   if(monitoring || document.visibilityState!=="hidden")playChannel(i);
+  },10000);
+ }
+ function attemptPlay(){
+  video.play().then(()=>{
+   log(i,"Muted autoplay/play সফল","success");
+  }).catch(err=>{
+   log(i,"play() ব্যর্থ: "+err.name+" — "+err.message,"error");
+   retry("Autoplay ব্যর্থ");
+  });
+ }
+
+ if(typeof Hls!=="undefined" && Hls.isSupported()){
+  const hls=new Hls({
+   enableWorker:true,lowLatencyMode:false,backBufferLength:30,
+   liveSyncDurationCount:3,maxBufferLength:30,
+   manifestLoadingMaxRetry:3,levelLoadingMaxRetry:3,fragLoadingMaxRetry:3
+  });
+  channel.hls=hls;
+  hls.on(Hls.Events.MEDIA_ATTACHED,()=>hls.loadSource(streams[i].url));
+  hls.on(Hls.Events.MANIFEST_PARSED,attemptPlay);
+  hls.on(Hls.Events.LEVEL_LOADED,()=>log(i,"Playlist updated","success"));
+  hls.on(Hls.Events.ERROR,(event,data)=>{
+   const httpCode=data.response && data.response.code ? " | HTTP "+data.response.code : "";
+   const reqUrl=data.url ? " | "+data.url : "";
+   log(i,"HLS "+(data.details||data.type)+(data.fatal?" (fatal)":"")+httpCode+reqUrl,data.fatal?"error":"");
+   if(data.fatal && data.details==="manifestLoadError"){
+    log(i,"Manifest আনতে ব্যর্থ: HTTPS endpoint/CORS/URL/server response যাচাই করুন","error");
+   }
+   if(data.fatal){
+    if(data.type===Hls.ErrorTypes.NETWORK_ERROR){try{hls.startLoad();}catch(e){}}
+    else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){try{hls.recoverMediaError();}catch(e){}}
+    retry("Fatal HLS error");
+   }
+  });
+  hls.attachMedia(video);
+ }else if(video.canPlayType("application/vnd.apple.mpegurl")){
+  video.src=streams[i].url;
+  video.addEventListener("loadedmetadata",attemptPlay,{once:true});
+  video.load();
+ }else{
+  log(i,"এই ব্রাউজারে HLS সমর্থিত নয়","error");
+  retry("HLS unsupported");
+ }
+}
+
+function fullscreen(i){
+ const video=document.getElementById("video"+i);
+ if(video.requestFullscreen)video.requestFullscreen();
+ else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+}
+
+function muteChannel(i){
+ const video=document.getElementById("video"+i);
+ video.muted=!video.muted;
+}
+
+function checkChannels(){
+ const now=Date.now();
+
+ channels.forEach((channel,i)=>{
+  const video=document.getElementById("video"+i);
+
+  if(!video.paused && !video.ended && video.currentTime>channel.lastTime){
+   channel.lastTime=video.currentTime;
+   channel.lastProgress=now;
+   updateStatus(i,"ONLINE");
+  }
+
+  if(!video.paused && !video.ended &&
+     now-channel.lastProgress>OFFLINE_TIMEOUT){
+   updateStatus(i,"OFFLINE");
+  }
+ });
+}
+
+function startMonitoring(){
+ if(monitoring)return;
+
+ const key=document.getElementById("monitorKey").value.trim();
+ if(!key){
+  alert("প্রথমে MONITOR KEY দিন");
+  return;
+ }
+
+ monitoring=true;
+
+ streams.forEach((stream,i)=>{
+  const video=document.getElementById("video"+i);
+
+  if(!channels[i].hls && !video.src){
+   playChannel(i);
+  }
+
+  log(i,"Monitoring started","success");
+
+  // আগে থেকেই OFFLINE থাকলে রিমাইন্ডার চালু
+  if(channels[i].state==="OFFLINE"){
+   startOfflineReminder(i);
+  }
+ });
+
+ countdown=REFRESH_INTERVAL;
+ document.getElementById("startBtn").textContent="MONITORING RUNNING";
+
+ checkTimer=setInterval(checkChannels,CHECK_INTERVAL);
+
+ countdownTimer=setInterval(()=>{
+  countdown--;
+
+  if(countdown<=0){
+   countdown=REFRESH_INTERVAL;
+   checkChannels();
+  }
+
+  document.getElementById("countdown").textContent=countdown;
+
+ },1000);
+}
+
+function stopMonitoring(){
+ monitoring=false;
+
+ clearInterval(checkTimer);
+ clearInterval(countdownTimer);
+
+ channels.forEach((channel,i)=>{
+  stopOfflineReminder(i);
+ });
+
+ checkTimer=null;
+ countdownTimer=null;
+
+ document.getElementById("startBtn").textContent="START MONITORING";
+
+ streams.forEach((s,i)=>log(i,"Monitoring stopped"));
+}
+
+createInterface();
+
+// পেজ চালু হলে চারটি স্ট্রিম muted autoplay করার চেষ্টা
+streams.forEach((stream,i)=>{
+ log(i,"Muted autoplay শুরু করার চেষ্টা");
+ playChannel(i);
+});
+</script>
+</body>
+</html>
+While the code is focused, press Alt+F1 for a menu of operations.
